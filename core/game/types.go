@@ -17,6 +17,12 @@ type Snapshot struct {
 	EnemyHP  int
 	EnemyR   float64
 
+	State int
+
+	Enemies   []EnemySnap // NEW
+	HeadHP    int
+	HeadMaxHP int
+
 	Bullets []BulletSnap
 	BulletR float64
 
@@ -25,4 +31,11 @@ type Snapshot struct {
 
 type BulletSnap struct {
 	Pos math2.Vec2
+}
+
+type EnemySnap struct {
+	Pos    math2.Vec2
+	HP     int
+	MaxHP  int
+	IsHead bool
 }

@@ -35,6 +35,7 @@ func ReadInput() proto.Cmd {
 	mx, my := ebiten.CursorPosition()
 	cmd.AimPos = math2.Vec2{X: float64(mx), Y: float64(my)}
 	cmd.Shoot = ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)
+	cmd.EnterRoom = ebiten.IsKeyPressed(ebiten.KeyE)
 
 	return cmd
 }

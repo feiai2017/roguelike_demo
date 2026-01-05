@@ -8,9 +8,19 @@ import (
 	"roguelike_demo/core/sim"
 )
 
+type RoomState int
+
+const (
+	StateLobby RoomState = iota
+	StateInRoom
+	StateRoomCleared
+)
+
 type Game struct {
 	rng   *rand.Rand
 	world sim.World
+
+	state RoomState
 }
 
 func DefaultGameConfig() sim.Config {
@@ -41,21 +51,52 @@ func New(cfg sim.Config) *Game {
 		world: sim.World{
 			Cfg: cfg,
 		},
+		state: StateLobby,
 	}
 	sim.ResetWorld(&g.world, g.rng)
 	return g
 }
 
 func (g *Game) Reset() {
+	g.state = StateLobby
 	sim.ResetWorld(&g.world, g.rng)
 }
 
 func (g *Game) Step(cmd proto.Cmd) []proto.Event {
 	if cmd.Restart {
 		g.Reset()
-		return []proto.Event{}
+		return nil
 	}
-	return sim.Step(&g.world, g.rng, cmd)
+
+	switch g.state {
+	case StateLobby:
+		// 在大厅按E进入房间
+		if cmd.EnterRoom {
+			sim.StartSingleRoom(&g.world, g.rng)
+			g.state = StateInRoom
+		}
+		return nil
+
+	case StateInRoom:
+		ev := sim.Step(&g.world, g.rng, cmd)
+		if g.world.RoomCleared {
+			g.state = StateRoomCleared
+		}
+		return ev
+
+	case StateRoomCleared:
+		// 先做最简单：按E回大厅（未来这里接“选下一房间”）
+		if cmd.EnterRoom {
+			g.state = StateLobby
+			// 不重置HP/资源，只清战斗残留即可
+			g.world.Bullets = g.world.Bullets[:0]
+			g.world.Enemies = g.world.Enemies[:0]
+			g.world.RoomCleared = false
+		}
+		return nil
+	}
+
+	return nil
 }
 
 func (g *Game) Snapshot() Snapshot {
@@ -70,13 +111,27 @@ func (g *Game) Snapshot() Snapshot {
 		PlayerR:   w.Cfg.PlayerR,
 		IFrames:   w.Player.IFrames,
 
-		EnemyPos: w.Enemy.Pos,
-		EnemyHP:  w.Enemy.HP,
-		EnemyR:   w.Cfg.EnemyR,
+		EnemyR: w.Cfg.EnemyR,
 
 		BulletR: w.Cfg.BulletR,
 
 		GameOver: w.GameOver,
+	}
+
+	s.State = int(g.state)
+
+	// enemies
+	if len(w.Enemies) > 0 {
+		s.Enemies = make([]EnemySnap, 0, len(w.Enemies))
+		for _, e := range w.Enemies {
+			s.Enemies = append(s.Enemies, EnemySnap{
+				Pos: e.Pos, HP: e.HP, MaxHP: e.MaxHP, IsHead: e.IsHead,
+			})
+			if e.IsHead {
+				s.HeadHP = e.HP
+				s.HeadMaxHP = e.MaxHP
+			}
+		}
 	}
 
 	// copy bullets snapshot (positions only for now)

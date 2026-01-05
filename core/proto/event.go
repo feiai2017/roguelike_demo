@@ -30,3 +30,7 @@ func (EventPlayerDamaged) isEvent() {}
 type EventGameOver struct{}
 
 func (EventGameOver) isEvent() {}
+
+type EventRoomCleared struct{}
+
+func (EventRoomCleared) isEvent() {}
